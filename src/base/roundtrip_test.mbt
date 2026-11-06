@@ -84,3 +84,23 @@ test "roundtrip/multi-attributes-and-empty-root" {
   assert_true(round_trips(source))
   assert_true(trees_survive(source))
 }
+
+///|
+test "roundtrip/attr-tab-lf-charref" {
+  // XML 1.0 §3.3.3:属性值里字符引用解码出的真 TAB/LF 越过属性值正规化
+  // 存活;序列化端必须以字符引用形回写——发字面 TAB/LF,下一轮解析即
+  // 折成空格(数据内容变;保真役 1 号案:属性 TAB/LF 往返丢失)。
+  let source = "<doc a=\"x&#9;y&#10;z\"/>"
+  let document = @base.parse(source) catch { _ => fail("corpus must parse") }
+  let attribute_value = document.root.attributes[0].value
+  assert_true(attribute_value.contains("\t"))
+  assert_true(attribute_value.contains("\n"))
+  let serialized = document.to_xml()
+  // 回写必须是字符引用形(字面形会被下一轮正规化折成空格)
+  assert_true(serialized.contains("&#9;"))
+  assert_true(serialized.contains("&#10;"))
+  let reparsed = @base.parse(serialized) catch {
+    _ => fail("reserialize must parse")
+  }
+  assert_eq(reparsed.root.attributes[0].value, attribute_value)
+}

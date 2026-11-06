@@ -54,6 +54,30 @@ fn decl_to_string(declaration : XmlDecl) -> String {
 }
 
 ///|
+/// 属性值转义(属性位专属,与通用 escape 分立):通用五字符 + CR 外,
+/// TAB/LF 亦须字符引用形——XML 1.0 §3.3.3 属性值正规化把**字面**
+/// TAB/LF/CR 折为空格,唯有字符引用解码出的真字符可越过正规化存活;
+/// 回写若发字面 TAB/LF,下一轮解析即折成空格(往返破,数据内容变)。
+/// 上游 escape 恰缺此两形(2026-11-07 保真役,问题报告 1 号案)。
+fn escape_attribute(text : String) -> String {
+  let buf = StringBuilder()
+  for c in text {
+    match c {
+      '<' => buf.write_string("&lt;")
+      '>' => buf.write_string("&gt;")
+      '&' => buf.write_string("&amp;")
+      '"' => buf.write_string("&quot;")
+      '\'' => buf.write_string("&apos;")
+      '\r' => buf.write_string("&#13;")
+      '\t' => buf.write_string("&#9;")
+      '\n' => buf.write_string("&#10;")
+      _ => buf.write_char(c)
+    }
+  }
+  buf.to_string()
+}
+
+///|
 fn emit_element(buffer : StringBuilder, element : Element) -> Unit {
   buffer.write_string("<")
   buffer.write_string(element.name.qualified_name)
@@ -61,7 +85,7 @@ fn emit_element(buffer : StringBuilder, element : Element) -> Unit {
     buffer.write_string(" ")
     buffer.write_string(attribute.name.qualified_name)
     buffer.write_string("=\"")
-    buffer.write_string(@xml.escape(attribute.value))
+    buffer.write_string(escape_attribute(attribute.value))
     buffer.write_string("\"")
   }
   if element.children.length() == 0 {

@@ -777,7 +777,8 @@ fn has_property_attrs(el : @base.Element) -> Bool {
 }
 
 ///|
-/// XMLLiteral 文本转义（& < >；C14N 文本位转义集）。
+/// XMLLiteral 文本转义（& < > CR；C14N 文本位转义集——CR 须字符引用
+/// 形，字面 CR 经解析端行尾正规化会丢；TAB/LF 文本位保持字面）。
 fn xml_literal_escape(text : String) -> String {
   let mut out = ""
   for i in 0..<text.length() {
@@ -788,6 +789,8 @@ fn xml_literal_escape(text : String) -> String {
       out = out + "&lt;"
     } else if ch == 62 {
       out = out + "&gt;"
+    } else if ch == 13 {
+      out = out + "&#xD;"
     } else {
       out = out + Int32::unsafe_to_char(ch).to_string()
     }
@@ -796,30 +799,171 @@ fn xml_literal_escape(text : String) -> String {
 }
 
 ///|
-/// XMLLiteral 节点序列化（exclusive C14N 近似：空元素展开形 `<x></x>`、
-/// 属性文档序、文本转义；名域声明不加——套件 xml-canon 两案全裸元素）。
-fn serialize_xml_literal_node(node : @base.Node) -> String {
+/// XMLLiteral 属性值转义（C14N 属性位转义集 & < " TAB LF CR）：属性值
+/// 发双引号内，引号必须转义才无损（"保留属性引号"的序列化侧）；TAB/
+/// LF/CR 字符引用形可越过下一轮属性值正规化；`>` 属性位不须转义。
+fn xml_literal_attr_escape(text : String) -> String {
+  let mut out = ""
+  for i in 0..<text.length() {
+    let ch = text[i].to_int()
+    if ch == 38 {
+      out = out + "&amp;"
+    } else if ch == 60 {
+      out = out + "&lt;"
+    } else if ch == 34 {
+      out = out + "&quot;"
+    } else if ch == 9 {
+      out = out + "&#x9;"
+    } else if ch == 10 {
+      out = out + "&#xA;"
+    } else if ch == 13 {
+      out = out + "&#xD;"
+    } else {
+      out = out + Int32::unsafe_to_char(ch).to_string()
+    }
+  }
+  out
+}
+
+///|
+/// 前缀字节序比较（MoonBit 内建 String 序 = (长度,内容) 非纯词法——
+/// C14N 名域声明按前缀排序，异长前缀内建序会颠倒；NCName 语料以
+/// ASCII 为主，逐码元序即字节序）。
+fn xml_literal_prefix_before(a : String, b : String) -> Bool {
+  let length_a = a.length()
+  let length_b = b.length()
+  let shared = if length_a < length_b { length_a } else { length_b }
+  for i in 0..<shared {
+    let char_a = a[i].to_int()
+    let char_b = b[i].to_int()
+    if char_a < char_b {
+      return true
+    }
+    if char_a > char_b {
+      return false
+    }
+  }
+  length_a < length_b
+}
+
+///|
+/// XMLLiteral 节点序列化（RDF 1.1 §7.2.17 exclusive C14N，空
+/// InclusiveNamespaces PrefixList）：
+/// - 可见利用名空间物化——本元素名/属性名用到的每个前缀，其解析后
+///   绑定若与输出祖先链已物化绑定不同，即在本元素开始标签发 xmlns
+///   声明（缺省名空间同律，键 ""；xml 名空间隐式绑定豁免）；适配层
+///   并回属性面的 xmlns 声明不再按普通属性重发（由物化逻辑统一发）；
+/// - 属性双引号 + 属性值转义集 & < " TAB LF CR；
+/// - 注释/处理指令保留（canonicalization with comments）；
+/// - 空元素展开形 `<x></x>`（套件 xml-canon 钉值 `<br></br>`）；
+/// - 近似在账：普通属性保持文档序（C14N 正典按 (URI, 名) 排序——
+///   套件两案全裸元素，此近似不影响钉值；升级待 X3 面议）。
+/// emitted = 输出祖先链已物化的 (前缀→URI) 账，顶层调用传空账。
+fn serialize_xml_literal_node(
+  node : @base.Node,
+  emitted : Map[String, String],
+) -> String {
   match node {
     @base.Element(element) => {
-      let qname = element.name.qualified_name
-      let mut out = "<" + qname
+      // 本元素可见利用、且与祖先链绑定不同的名空间（前缀→URI）
+      let fresh : Map[String, String] = Map([])
+      match element.name.prefix {
+        Some(prefix) =>
+          match element.name.namespace_uri {
+            Some(uri) =>
+              if prefix != "xml" && emitted.get(prefix) != Some(uri) {
+                fresh[prefix] = uri
+              }
+            None => ()
+          }
+        None =>
+          match element.name.namespace_uri {
+            Some(uri) => if emitted.get("") != Some(uri) { fresh[""] = uri }
+            None => ()
+          }
+      }
       for attr in element.attributes {
+        // xmlns 声明由可见利用逻辑物化，不入普通属性发射
+        if attr.name.qualified_name == "xmlns" ||
+          attr.name.qualified_name.has_prefix("xmlns:") {
+          continue
+        }
+        match attr.name.prefix {
+          Some(prefix) =>
+            match attr.name.namespace_uri {
+              Some(uri) =>
+                if prefix != "xml" &&
+                  prefix != "xmlns" &&
+                  emitted.get(prefix) != Some(uri) {
+                  fresh[prefix] = uri
+                }
+              None => ()
+            }
+          None => ()
+        }
+      }
+      // 声明发射序：缺省（"" 长度天然最前）最先，其余按前缀字节序
+      let ordered_prefixes : Array[String] = []
+      for prefix, _uri in fresh {
+        let mut slot = 0
+        while slot < ordered_prefixes.length() &&
+              xml_literal_prefix_before(ordered_prefixes[slot], prefix) {
+          slot = slot + 1
+        }
+        ordered_prefixes.insert(slot, prefix)
+      }
+      let mut out = "<" + element.name.qualified_name
+      for prefix in ordered_prefixes {
+        match fresh.get(prefix) {
+          Some(uri) =>
+            if prefix == "" {
+              out = out + " xmlns=\"" + xml_literal_attr_escape(uri) + "\""
+            } else {
+              out = out +
+                " xmlns:" +
+                prefix +
+                "=\"" +
+                xml_literal_attr_escape(uri) +
+                "\""
+            }
+          None => ()
+        }
+      }
+      for attr in element.attributes {
+        if attr.name.qualified_name == "xmlns" ||
+          attr.name.qualified_name.has_prefix("xmlns:") {
+          continue
+        }
         out = out +
           " " +
           attr.name.qualified_name +
           "=\"" +
-          xml_literal_escape(attr.value) +
+          xml_literal_attr_escape(attr.value) +
           "\""
       }
       out = out + ">"
-      for child in element.children {
-        out = out + serialize_xml_literal_node(child)
+      // 子链账本：祖先绑定 + 本元素新物化（同绑定不重发）
+      let child_emitted : Map[String, String] = Map([])
+      for bound in emitted {
+        child_emitted[bound.0] = bound.1
       }
-      out + "</" + qname + ">"
+      for prefix, uri in fresh {
+        child_emitted[prefix] = uri
+      }
+      for child in element.children {
+        out = out + serialize_xml_literal_node(child, child_emitted)
+      }
+      out + "</" + element.name.qualified_name + ">"
     }
     @base.Text(text) => xml_literal_escape(text)
     @base.CData(text) => xml_literal_escape(text)
-    _ => ""
+    @base.Comment(text) => "<!--" + text + "-->"
+    @base.PI(target~, data~) =>
+      if data == "" {
+        "<?" + target + "?>"
+      } else {
+        "<?" + target + " " + data + "?>"
+      }
   }
 }
 
@@ -1051,7 +1195,10 @@ fn walk_property_element(
       }
       return Ok(())
     }
-    Some("Literal") => {
+    // Literal 及未知值（RDF 1.1 §7.2.20：Resource/Literal/Collection 以外
+    // 的 parseType 值一律当 "Literal" 处理——与 parseTypeLiteralPropertyElt
+    // 同形，不报错不发额外语句；Triple 为 RDF 1.2 扩展，其臂在前）
+    Some("Literal") | Some(_) => {
       // Literal 与 rdf:resource/nodeID 并存禁（套件 empty-property error001/002 钉）
       match resource_opt {
         Some(_) => return Err("parseType=Literal 与 rdf:resource 并存非法")
@@ -1061,10 +1208,11 @@ fn walk_property_element(
         Some(_) => return Err("parseType=Literal 与 rdf:nodeID 并存非法")
         None => ()
       }
-      // XMLLiteral = 子节点规范序列化（RDF 1.1 §5.1；语言标签沿用语境）
+      // XMLLiteral = 子节点规范序列化（RDF 1.1 §7.2.17；语言标签沿用语境；
+      // 顶层账空——属性元素自身不在节点集内，exclusive C14N 无继承入账）
       let mut serialized = ""
       for child in el.children {
-        serialized = serialized + serialize_xml_literal_node(child)
+        serialized = serialized + serialize_xml_literal_node(child, Map([]))
       }
       let object : Term = Literal(
         serialized,
@@ -1075,7 +1223,6 @@ fn walk_property_element(
       state.emit_statement(parent, predicate, object, reif_opt, annotation_opt)
       return Ok(())
     }
-    Some(other) => return Err("parseType=\{other} 未实现（X3 在账）")
     None => ()
   }
   // resource 形
