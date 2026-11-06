@@ -13,10 +13,11 @@
 
 ///|
 /// XML 1.0 版本面(套件 EDITION 语义:测试按适用版次标注,处理器按面选子集)。
+#derive(Eq)
 pub(all) enum XmlEdition {
   Editions1to4
   Edition5
-} derive(Eq)
+}
 
 ///|
 pub extend XmlEdition with Eq::{equal, not_equal}

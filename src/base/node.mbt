@@ -7,23 +7,25 @@
 ///|
 /// XML 名字(命名空间解析后的 infoset 形):qualified_name 为原文全名,
 /// prefix/local_name/namespace_uri 为拆解结果(无命名空间时后两者为 None)。
+#derive(Eq)
 pub(all) struct XmlName {
   qualified_name : String
   prefix : String?
   local_name : String
   namespace_uri : String?
-} derive(Eq)
+}
 
 ///|
 pub extend XmlName with Eq::{equal, not_equal}
 
 ///|
 /// XML 声明 `<?xml ... ?>` 的载荷。
+#derive(Eq)
 pub(all) struct XmlDecl {
   version : String
   encoding : String?
   standalone : String?
-} derive(Eq)
+}
 
 ///|
 pub extend XmlDecl with Eq::{equal, not_equal}
@@ -31,21 +33,23 @@ pub extend XmlDecl with Eq::{equal, not_equal}
 ///|
 /// 属性(命名空间已解析;xmlns 声明在底座侧与普通属性分离,
 /// 适配层并回普通属性面——序列化即统一按属性发,再解析等价)。
+#derive(Eq)
 pub(all) struct Attribute {
   name : XmlName
   value : String
-} derive(Eq)
+}
 
 ///|
 pub extend Attribute with Eq::{equal, not_equal}
 
 ///|
 /// 元素:名字 + 属性 + 混合内容子节点。
+#derive(Eq)
 pub(all) struct Element {
   name : XmlName
   attributes : Array[Attribute]
   children : Array[Node]
-} derive(Eq)
+}
 
 ///|
 pub extend Element with Eq::{equal, not_equal}
@@ -53,13 +57,14 @@ pub extend Element with Eq::{equal, not_equal}
 ///|
 /// 树节点:元素 / 文本(实体已展开、相邻段已拼接,ctx §1 契约一)/
 /// CDATA 分型保留 / 注释 / 处理指令。
+#derive(Eq)
 pub(all) enum Node {
   Element(Element)
   Text(String)
   CData(String)
   Comment(String)
   PI(target~ : String, data~ : String)
-} derive(Eq)
+}
 
 ///|
 pub extend Node with Eq::{equal, not_equal}
@@ -68,13 +73,14 @@ pub extend Node with Eq::{equal, not_equal}
 /// 文档 = 声明 + DOCTYPE + 根前杂项 + 根元素(恰一,适配层查)+
 /// 根后杂项。DOCTYPE 仅名字(底座事件面只暴露名;内部子集在解析期
 /// 展开,不进树——往返在展开文本上等价)。
+#derive(Eq)
 pub(all) struct Document {
   decl : XmlDecl?
   doctype : String?
   prologue : Array[Node]
   root : Element
   epilogue : Array[Node]
-} derive(Eq)
+}
 
 ///|
 pub extend Document with Eq::{equal, not_equal}
@@ -85,6 +91,7 @@ pub extend Document with Eq::{equal, not_equal}
 /// [IllegalName]：名字段门用（树不带 span，零位报）。
 /// [External]：外取面错误（取件被拒 / 取件失败 / 声明解析拒），与编解码
 /// 错误语义分立——它是编/解码之外的第三面：外取政策面。
+#derive(Eq)
 pub(all) suberror XmlErrorKind {
   UnexpectedEof
   InvalidSyntax(String)
@@ -96,36 +103,39 @@ pub(all) suberror XmlErrorKind {
   IllegalName(String)
   Structure(String)
   External(String)
-} derive(Eq)
+}
 
 ///|
 pub extend XmlErrorKind with Eq::{equal, not_equal}
 
 ///|
 /// 错误 = kind + 源位置(ctx §1 契约三:位置信息直接透传)。
+#derive(Eq)
 pub(all) suberror XmlError {
   At(error~ : XmlErrorKind, span~ : SourceSpan)
-} derive(Eq)
+}
 
 ///|
 pub extend XmlError with Eq::{equal, not_equal}
 
 ///|
 /// 源位置(错误报告用;字段对位底座,翻译在适配层)。
+#derive(Eq)
 pub(all) struct SourcePosition {
   offset : Int32
   line : Int32
   column : Int32
-} derive(Eq)
+}
 
 ///|
 pub extend SourcePosition with Eq::{equal, not_equal}
 
 ///|
+#derive(Eq)
 pub(all) struct SourceSpan {
   start : SourcePosition
   end : SourcePosition
-} derive(Eq)
+}
 
 ///|
 pub extend SourceSpan with Eq::{equal, not_equal}

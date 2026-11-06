@@ -6,18 +6,20 @@
 
 ///|
 /// doc 元素(机械骨架:字段序 = 表序;基数型:恰一=T / 0..1=T? / 0..n=Array[T])。
+#derive(Eq)
 pub(all) struct Doc {
   version : String
   lang : String?
   book : Array[Book]
   meta : @base.Node?
-} derive(Eq)
+}
 
 ///|
 pub extend Doc with Eq::{not_equal, equal}
 
 ///|
 /// book 元素(机械骨架:字段序 = 表序;基数型:恰一=T / 0..1=T? / 0..n=Array[T])。
+#derive(Eq)
 pub(all) struct Book {
   isbn : String
   year : Int32
@@ -26,7 +28,7 @@ pub(all) struct Book {
   title : String
   author : Array[String]
   pages : Int32
-} derive(Eq)
+}
 
 ///|
 pub extend Book with Eq::{not_equal, equal}

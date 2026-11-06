@@ -23,12 +23,14 @@ pub fn parse(String) -> Document raise XmlError
 pub fn parse_edition(String, edition~ : XmlEdition, ns? : NsMode, resolver? : &EntityResolver?) -> Document raise XmlError
 
 // Errors
+#derive(Eq)
 pub(all) suberror XmlError {
   At(error~ : XmlErrorKind, span~ : SourceSpan)
-} derive(Eq)
+}
 pub fn XmlError::equal(Self, Self) -> Bool
 pub fn XmlError::not_equal(Self, Self) -> Bool
 
+#derive(Eq)
 pub(all) suberror XmlErrorKind {
   UnexpectedEof
   InvalidSyntax(String)
@@ -40,90 +42,100 @@ pub(all) suberror XmlErrorKind {
   IllegalName(String)
   Structure(String)
   External(String)
-} derive(Eq)
+}
 pub fn XmlErrorKind::equal(Self, Self) -> Bool
 pub fn XmlErrorKind::not_equal(Self, Self) -> Bool
 
 // Types and methods
+#derive(Eq)
 pub(all) struct Attribute {
   name : XmlName
   value : String
-} derive(Eq)
+}
 pub fn Attribute::equal(Self, Self) -> Bool
 pub fn Attribute::not_equal(Self, Self) -> Bool
 
+#derive(Eq)
 pub(all) struct Document {
   decl : XmlDecl?
   doctype : String?
   prologue : Array[Node]
   root : Element
   epilogue : Array[Node]
-} derive(Eq)
+}
 pub fn Document::equal(Self, Self) -> Bool
 pub fn Document::not_equal(Self, Self) -> Bool
 pub fn Document::to_xml(Self) -> String
 
+#derive(Eq)
 pub(all) struct Element {
   name : XmlName
   attributes : Array[Attribute]
   children : Array[Node]
-} derive(Eq)
+}
 pub fn Element::equal(Self, Self) -> Bool
 pub fn Element::not_equal(Self, Self) -> Bool
 
+#derive(Eq)
 pub(all) enum Node {
   Element(Element)
   Text(String)
   CData(String)
   Comment(String)
   PI(target~ : String, data~ : String)
-} derive(Eq)
+}
 pub fn Node::equal(Self, Self) -> Bool
 pub fn Node::not_equal(Self, Self) -> Bool
 
+#derive(Eq)
 pub(all) enum NsMode {
   On
   Off
-} derive(Eq)
+}
 pub fn NsMode::equal(Self, Self) -> Bool
 pub fn NsMode::not_equal(Self, Self) -> Bool
 
+#derive(Eq)
 pub(all) struct SourcePosition {
   offset : Int32
   line : Int32
   column : Int32
-} derive(Eq)
+}
 pub fn SourcePosition::equal(Self, Self) -> Bool
 pub fn SourcePosition::not_equal(Self, Self) -> Bool
 
+#derive(Eq)
 pub(all) struct SourceSpan {
   start : SourcePosition
   end : SourcePosition
-} derive(Eq)
+}
 pub fn SourceSpan::equal(Self, Self) -> Bool
 pub fn SourceSpan::not_equal(Self, Self) -> Bool
 
+#derive(Eq)
 pub(all) struct XmlDecl {
   version : String
   encoding : String?
   standalone : String?
-} derive(Eq)
+}
 pub fn XmlDecl::equal(Self, Self) -> Bool
 pub fn XmlDecl::not_equal(Self, Self) -> Bool
 
+#derive(Eq)
 pub(all) enum XmlEdition {
   Editions1to4
   Edition5
-} derive(Eq)
+}
 pub fn XmlEdition::equal(Self, Self) -> Bool
 pub fn XmlEdition::not_equal(Self, Self) -> Bool
 
+#derive(Eq)
 pub(all) struct XmlName {
   qualified_name : String
   prefix : String?
   local_name : String
   namespace_uri : String?
-} derive(Eq)
+}
 pub fn XmlName::equal(Self, Self) -> Bool
 pub fn XmlName::not_equal(Self, Self) -> Bool
 

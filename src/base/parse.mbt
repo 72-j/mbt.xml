@@ -383,10 +383,11 @@ pub fn parse(source : String) -> Document raise XmlError {
 ///   NamespaceReader 承担；
 /// · Off：非 NS 面——名字按 Name 原文直通，xmlns 即普通属性，不解析前缀，
 ///   由底座 raw Reader 承担。
+#derive(Eq)
 pub(all) enum NsMode {
   On
   Off
-} derive(Eq)
+}
 
 ///|
 pub extend NsMode with Eq::{equal, not_equal}

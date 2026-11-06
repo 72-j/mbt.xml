@@ -13,9 +13,10 @@
 
 ///|
 /// Span 的符号替身：生成期以 Symbolic(Var) 引用，执行期解析为 Concrete(RefId)
+#derive(Eq, Debug)
 priv struct RefId {
   id : Int32
-} derive(Eq, Debug)
+}
 
 ///|
 /// node 池长（= ref_id_range, 索引一对一; 池内容见 business.node_pool）
@@ -23,34 +24,38 @@ const NODE_POOL_LEN : Int32 = 6
 
 ///|
 /// Command - 测试命令类型（源: [[events]]）
+#derive(Eq, Debug)
 priv enum Command {
   Seed
   AppendNode(@qcs.Ref[RefId])
   Roundtrip
-} derive(Eq, Debug)
+}
 
 ///|
 /// Response - 测试响应类型（源: [[effects]] + 错误归一化）
+#derive(Eq, Debug)
 priv enum Response {
   Continue // 台账操作 + 过桥双验通过（无发射机器, 人工补）
   Error(Int32) // 引擎错误归一化（[type_mapping].error_codes）
-} derive(Eq, Debug)
+}
 
 ///|
 /// ModelState - 纯模型状态枚举（镜像引擎 State 枚举，独立于引擎包）
+#derive(Eq, Debug)
 priv enum ModelState {
   Fresh
   Ledgered
-} derive(Eq, Debug)
+}
 
 ///|
 /// Model - 纯模型（规格而非被测实现）
 /// P0 手扩: nodes = 台账的 node 池索引序列镜像（与系统 ledger 同构;
 /// XML 子节点有序可重——序列含重, 无集合挡板; 函数式更新, 不用 mut 字段）
+#derive(Eq, Debug)
 priv struct Model {
   state : ModelState
   nodes : Array[Int32]
-} derive(Eq, Debug)
+}
 
 ///|
 /// 初始模型：Fresh，台账空
