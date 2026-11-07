@@ -1,5 +1,5 @@
 // ===== GENERATED FILE — DO NOT EDIT（生成物禁手写，const.md §7）=====
-// 源表：rdf/rdfxml_gen/rdfxml_gen.toml（schema 1.0）
+// 源表：../bitbang2/moonxml/src/rdf/rdfxml_gen.toml（schema 1.0）
 // 再生：moon run rdf/rdfxml_gen/cmd（改表 → 重跑 → 黄金门对拍）
 // 绑定器：rdf/rdfxml_gen/rdfxml_toml_gen.mbt（parse / validate / emit）
 

@@ -1,0 +1,154 @@
+schema_version = "1.0"
+generator = "rdfxml_gen"
+target_package = "rdf"
+
+[[steps]]
+id = "document.entry"
+phase = "document"
+order = 1
+name = "rdf:RDF 文档元素定位"
+handler_hook = "RdfXmlMapper::handle_document"
+
+[[steps]]
+id = "node_element.enter"
+phase = "node_element"
+order = 2
+name = "节点元素入口：xml:base / xml:lang 压栈"
+next = "node_element.subject"
+handler_hook = "RdfXmlMapper::handle_node_enter"
+
+[[steps]]
+id = "node_element.subject"
+phase = "node_element"
+order = 3
+name = "主体节点定形：about / ID / nodeID / 匿名四形"
+next = "node_element.typed"
+handler_hook = "RdfXmlMapper::handle_subject"
+
+[[steps]]
+id = "node_element.typed"
+phase = "node_element"
+order = 4
+name = "节点元素 QName → rdf:type 边"
+handler_hook = "RdfXmlMapper::handle_typed_node"
+
+[[steps]]
+id = "property_element.form"
+phase = "property_element"
+order = 5
+name = "属性元素形态三分"
+dispatch = { resource = "property_element.resource", parse_type = "property_element.parse_type", literal = "property_element.literal" }
+handler_hook = "RdfXmlMapper::handle_property_form"
+
+[[steps]]
+id = "property_element.resource"
+phase = "property_element"
+order = 6
+name = "rdf:resource 引用形"
+
+[[steps]]
+id = "property_element.parse_type"
+phase = "property_element"
+order = 7
+name = "parseType 值分派"
+dispatch = { Resource = "parse_type.resource", Literal = "parse_type.literal", Collection = "parse_type.collection" }
+handler_hook = "RdfXmlMapper::handle_parse_type"
+
+[[steps]]
+id = "parse_type.resource"
+phase = "property_element"
+order = 8
+name = "parseType Resource 匿名中间节点"
+
+[[steps]]
+id = "parse_type.literal"
+phase = "property_element"
+order = 9
+name = "parseType Literal xml 字面量"
+
+[[steps]]
+id = "parse_type.collection"
+phase = "property_element"
+order = 10
+name = "parseType Collection rdf:List 链"
+
+[[steps]]
+id = "property_element.literal"
+phase = "property_element"
+order = 11
+name = "文本字面量形：datatype / xml:lang 槽"
+
+[[steps]]
+id = "emit.quad"
+phase = "emit"
+order = 12
+name = "四元组发射"
+handler_hook = "RdfXmlMapper::handle_emit_quad"
+
+[[element_terms]]
+name = "rdf:RDF"
+family = "document"
+
+[[element_terms]]
+name = "rdf:Description"
+family = "node_element"
+
+[[element_terms]]
+name = "rdf:li"
+family = "prop_element"
+handler_hook = "RdfXmlMapper::handle_container_li"
+
+[[element_terms]]
+name = "rdf:about"
+family = "node_attr"
+handler_hook = "RdfXmlMapper::handle_about"
+
+[[element_terms]]
+name = "rdf:ID"
+family = "node_attr"
+handler_hook = "RdfXmlMapper::handle_rdf_id"
+
+[[element_terms]]
+name = "rdf:nodeID"
+family = "node_attr"
+handler_hook = "RdfXmlMapper::handle_node_id"
+
+[[element_terms]]
+name = "rdf:resource"
+family = "prop_attr"
+handler_hook = "RdfXmlMapper::handle_resource"
+
+[[element_terms]]
+name = "rdf:datatype"
+family = "prop_attr"
+handler_hook = "RdfXmlMapper::handle_datatype"
+
+[[element_terms]]
+name = "rdf:parseType"
+family = "prop_attr"
+handler_hook = "RdfXmlMapper::handle_parse_type_attr"
+
+[[element_terms]]
+name = "Resource"
+family = "parse_type"
+handler_hook = "RdfXmlMapper::handle_parse_type_resource"
+
+[[element_terms]]
+name = "Literal"
+family = "parse_type"
+handler_hook = "RdfXmlMapper::handle_parse_type_literal"
+
+[[element_terms]]
+name = "Collection"
+family = "parse_type"
+handler_hook = "RdfXmlMapper::handle_parse_type_collection"
+
+[[element_terms]]
+name = "xml:lang"
+family = "xml_attr"
+handler_hook = "RdfXmlMapper::handle_xml_lang"
+
+[[element_terms]]
+name = "xml:base"
+family = "xml_attr"
+handler_hook = "RdfXmlMapper::handle_xml_base"
