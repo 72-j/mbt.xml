@@ -210,17 +210,79 @@ fn latin1_preview(view : BytesView) -> String {
 }
 
 ///|
-/// 严格 UTF-8:坏字节即拒(@utf8.decode raise Malformed,
-/// 载荷为坏点起的余段 → 反解 offset)。
+/// 严格 UTF-8:坏字节即拒。错臂不再析构 @utf8.Malformed 载荷(core 已钉
+/// #visibility(change_to="abstract") = 构造面废弃,moon 20261207 起
+/// alert_visibility 拦 deny-warn 门)——offset 改本地复算,语义同源
+/// (旧式 = view.length() - remaining.length(),载荷余段恰从失败序列
+/// 首字节起 ⇒ 等价于 base + 失败序首字节下标)。
 fn decode_strict_utf8(view : BytesView) -> String raise XmlError {
   @utf8.decode(view, ignore_bom=true) catch {
-    malformed =>
-      match malformed {
-        @utf8.Malformed(remaining) => {
-          let offset = view.length() - remaining.length()
-          raise encoding_error(view, offset, "malformed UTF-8 sequence")
-        }
-      }
+    _ =>
+      raise encoding_error(
+        view,
+        malformed_utf8_offset(view),
+        "malformed UTF-8 sequence",
+      )
+  }
+}
+
+///|
+/// UTF-8 严格校验本地复算(仅错臂可达;合法输入返回 view.length()
+/// 哨值 = 不可达契约):规则与 core decode 逐臂同源(Unicode
+/// Table 3-7——C0/C1 与 0xF5+ 拒、E0/ED/F0/F4 窄续段拒[代理与
+/// >U+10FFFF 由窄段拒]、截断续段失败位 = 序列首字节);完整 BOM
+/// 前缀跳同 core ignore_bom。
+fn malformed_utf8_offset(view : BytesView) -> Int32 {
+  let base : Int32 = if view.length() >= 3 &&
+    view[0].to_int() == 0xEF &&
+    view[1].to_int() == 0xBB &&
+    view[2].to_int() == 0xBF {
+    3
+  } else {
+    0
+  }
+  for cursor = base, scan = view[base:view.length()] {
+    match scan {
+      [] => break view.length()
+      [_..<=0x7F, .. rest] => continue cursor + 1, rest
+      [0xC2..<=0xDF, 0x80..<=0xBF, .. rest] => continue cursor + 2, rest
+      [0xE0, 0xA0..<=0xBF, 0x80..<=0xBF, .. rest] => continue cursor + 3, rest
+      [
+        0xE1..<=0xEC,
+        0x80..<=0xBF,
+        0x80..<=0xBF,
+        .. rest,
+      ] => continue cursor + 3, rest
+      [0xED, 0x80..<=0x9F, 0x80..<=0xBF, .. rest] => continue cursor + 3, rest
+      [
+        0xEE..<=0xEF,
+        0x80..<=0xBF,
+        0x80..<=0xBF,
+        .. rest,
+      ] => continue cursor + 3, rest
+      [
+        0xF0,
+        0x90..<=0xBF,
+        0x80..<=0xBF,
+        0x80..<=0xBF,
+        .. rest,
+      ] => continue cursor + 4, rest
+      [
+        0xF1..<=0xF3,
+        0x80..<=0xBF,
+        0x80..<=0xBF,
+        0x80..<=0xBF,
+        .. rest,
+      ] => continue cursor + 4, rest
+      [
+        0xF4,
+        0x80..<=0x8F,
+        0x80..<=0xBF,
+        0x80..<=0xBF,
+        .. rest,
+      ] => continue cursor + 4, rest
+      _ => break cursor
+    }
   }
 }
 
